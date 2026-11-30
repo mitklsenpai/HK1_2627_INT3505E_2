@@ -1,0 +1,28 @@
+name: Week10 Lab 1
+on:
+  push:
+    paths: ['Week10/lab1/**', '.github/workflows/week10-lab1.yml']
+  pull_request:
+    paths: ['Week10/lab1/**', '.github/workflows/week10-lab1.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test-build-smoke:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: Week10/lab1
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r requirements.txt pytest==9.1.1
+      - run: python -m pytest -q
+      - run: docker build -t "week10-api:${GITHUB_SHA}" .
+      - name: Smoke test
+        run: |
+          container=$(docker run -d -p 127.0.0.1:8000:8000 "week10-api:${GITHUB_SHA}")
+          trap 'docker rm -f "$container" >/dev/null' EXIT
+          curl --fail --retry 10 --retry-connrefused http://127.0.0.1:8000/health
